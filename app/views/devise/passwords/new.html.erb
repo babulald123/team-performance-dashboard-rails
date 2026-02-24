@@ -1,0 +1,46 @@
+<div class="auth-shell">
+  <div class="auth-panel">
+    <div class="auth-logo">
+      <div class="logo">TP</div>
+      <div>
+        <p class="brand-title">TeamPulse</p>
+        <p class="brand-subtitle">Executive Analytics</p>
+      </div>
+    </div>
+    <h1 class="auth-title">Reset access</h1>
+    <p class="auth-copy">Enter your email and we will send password reset instructions.</p>
+    <ul class="auth-list">
+      <li>Secure reset links</li>
+      <li>Fast recovery</li>
+      <li>Admin can provision access</li>
+    </ul>
+  </div>
+
+  <div class="auth-card">
+    <div class="card-header">
+      <div>
+        <h3>Reset Password</h3>
+        <p class="muted">We will email reset instructions</p>
+      </div>
+    </div>
+
+    <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :post }) do |f| %>
+      <%= render "devise/shared/error_messages", resource: resource %>
+
+      <div class="filters">
+        <div>
+          <label>Email</label>
+          <%= f.email_field :email, autofocus: true, autocomplete: "email" %>
+        </div>
+      </div>
+
+      <div style="margin-top: 18px;">
+        <%= f.submit "Send reset instructions", class: "primary" %>
+      </div>
+    <% end %>
+
+    <div class="auth-links">
+      <%= render "devise/shared/links" %>
+    </div>
+  </div>
+</div>

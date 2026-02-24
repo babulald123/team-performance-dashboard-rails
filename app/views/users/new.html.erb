@@ -1,0 +1,51 @@
+<div class="page-shell">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1>Create User</h1>
+      <p class="subtitle">Admin-only provisioning for new team access.</p>
+    </div>
+    <div class="topbar-actions">
+      <%= link_to "Back to Users", users_path, class: "outline" %>
+      <%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "outline", form: { data: { turbo: false } } %>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3>User Profile</h3>
+        <p class="muted">Passwords are required for email/password access.</p>
+      </div>
+    </div>
+
+    <%= form_with model: @user, local: true do |form| %>
+      <div class="form-grid">
+        <div>
+          <label>Name</label>
+          <%= form.text_field :name, required: true %>
+        </div>
+        <div>
+          <label>Email</label>
+          <%= form.email_field :email, required: true %>
+        </div>
+        <div>
+          <label>Role</label>
+          <%= form.select :role, User.roles.keys.map { |r| [r.titleize, r] }, required: true %>
+        </div>
+        <div>
+          <label>Password</label>
+          <%= form.password_field :password, required: true %>
+        </div>
+        <div>
+          <label>Confirm Password</label>
+          <%= form.password_field :password_confirmation, required: true %>
+        </div>
+      </div>
+
+      <div style="margin-top: 18px;">
+        <%= form.submit "Create User", class: "primary" %>
+      </div>
+    <% end %>
+  </div>
+</div>

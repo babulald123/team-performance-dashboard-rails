@@ -1,0 +1,92 @@
+<% total = @users.count %>
+<% admins = @users.count { |u| u.admin? } %>
+<% managers = @users.count { |u| u.manager? } %>
+<% members = @users.count { |u| u.member? } %>
+
+<div class="page-shell">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1>User Management</h1>
+      <p class="subtitle">Provision access for admins, managers, and members.</p>
+    </div>
+    <div class="topbar-actions">
+      <%= link_to "Back to Dashboard", root_path, class: "outline" %>
+      <%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "outline", form: { data: { turbo: false } } %>
+      <%= link_to "New User", new_user_path, class: "primary" %>
+    </div>
+  </header>
+
+  <section class="stats-row">
+    <div class="stat-card">
+      <p class="muted">Total Users</p>
+      <h3><%= total %></h3>
+      <span class="muted">Active accounts</span>
+    </div>
+    <div class="stat-card">
+      <p class="muted">Admins</p>
+      <h3><%= admins %></h3>
+      <span class="muted">Full access</span>
+    </div>
+    <div class="stat-card">
+      <p class="muted">Managers</p>
+      <h3><%= managers %></h3>
+      <span class="muted">Reminder access</span>
+    </div>
+    <div class="stat-card">
+      <p class="muted">Members</p>
+      <h3><%= members %></h3>
+      <span class="muted">View only</span>
+    </div>
+  </section>
+
+  <section class="card table-card">
+    <div class="card-header">
+      <div>
+        <h3>Access Directory</h3>
+        <p class="muted">Admin-created accounts only. Google SSO permitted for provisioned users.</p>
+      </div>
+      <div class="search-input">
+        <input type="text" placeholder="Search users (coming soon)" disabled />
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="user-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Role</th>
+            <th>Auth</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @users.each do |user| %>
+            <tr>
+              <td>
+                <div class="user-cell">
+                  <div class="avatar small"><%= user.name.to_s.split.map { |part| part[0] }.join.upcase[0, 2] %></div>
+                  <div>
+                    <strong><%= user.name %></strong>
+                    <div class="muted"><%= user.email %></div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="role-pill <%= user.role %>"><%= user.role.titleize %></span>
+              </td>
+              <td>
+                <span class="muted"><%= user.provider.present? ? "Google SSO" : "Password" %></span>
+              </td>
+              <td>
+                <span class="status-dot"></span>
+                Active
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

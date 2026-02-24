@@ -1,0 +1,450 @@
+<% can_manage = current_user&.admin? || current_user&.manager? %>
+<% can_admin = current_user&.admin? %>
+
+<div class="app" data-dashboard="true">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">TP</div>
+      <div>
+        <p class="brand-title">TeamPulse</p>
+        <p class="brand-subtitle">Executive Analytics</p>
+      </div>
+    </div>
+    <div class="team-card">
+      <p class="tag">Team Kaushlendra</p>
+      <h3>Daily Status Intelligence</h3>
+      <p class="muted">From Google Forms to a single executive view.</p>
+      <div class="team-meta">
+        <div>
+          <span>Members</span>
+          <strong id="teamCount">--</strong>
+        </div>
+        <div>
+          <span>Last Sync</span>
+          <strong id="lastSync">--</strong>
+        </div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-link active" data-view="overview">Overview</button>
+      <button class="nav-link" data-view="employee">Employee View</button>
+      <% if can_manage %>
+        <button class="nav-link" data-view="analytics">Admin Summary</button>
+      <% end %>
+      <button class="nav-link" data-view="settings">Settings</button>
+      <% if can_admin %>
+        <%= link_to "User Management", users_path, class: "nav-link" %>
+      <% end %>
+    </nav>
+    <div class="sidebar-footer">
+      <p class="muted">Data source: Google Sheets</p>
+      <% if can_manage %>
+        <button class="ghost" id="simulateReminder">Send Reminder</button>
+      <% end %>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Executive Dashboard</p>
+        <h1>Team Performance</h1>
+        <p class="subtitle">Submission consistency, performance health, and accountability signals.</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="theme-toggle">
+          <span>Mode</span>
+          <button id="themeSwitch" class="toggle">Light</button>
+        </div>
+        <%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "outline", form: { data: { turbo: false } } %>
+        <% if can_manage %>
+          <button class="outline" id="sendAllReminders">Send Reminders</button>
+        <% end %>
+        <button class="primary" id="downloadPdf">Download PDF</button>
+        <button class="outline" id="exportCsv">Export CSV</button>
+      </div>
+    </header>
+
+    <section class="filters card">
+      <div>
+        <label>Date Range</label>
+        <div class="date-range">
+          <input type="date" id="startDate" />
+          <span class="muted">to</span>
+          <input type="date" id="endDate" />
+        </div>
+      </div>
+      <div>
+        <label>Timeframe</label>
+        <div class="segmented" id="timeframeToggle">
+          <button class="active" data-range="daily">Daily</button>
+          <button data-range="weekly">Weekly</button>
+          <button data-range="monthly">Monthly</button>
+          <button data-range="yearly">Yearly</button>
+        </div>
+      </div>
+      <div>
+        <label>Employee</label>
+        <select id="employeeFilter"></select>
+      </div>
+      <div class="toggle-wrap">
+        <label>Only Non-Compliant</label>
+        <button class="toggle" id="nonCompliantToggle">Off</button>
+      </div>
+    </section>
+
+    <section id="overview-view" class="view active">
+      <div class="kpi-grid">
+        <div class="card kpi">
+          <p>Total Team Members</p>
+          <h2 id="kpiTotalMembers">--</h2>
+          <span class="muted">Active headcount</span>
+        </div>
+        <div class="card kpi">
+          <p>Today's Submissions</p>
+          <h2 id="kpiToday">--</h2>
+          <span class="muted" id="todayLabel">--</span>
+        </div>
+        <div class="card kpi">
+          <p>Best Performer</p>
+          <h2 id="kpiBest">--</h2>
+          <span class="muted" id="bestScore">Score --</span>
+        </div>
+        <div class="card kpi">
+          <p>Non-Compliant</p>
+          <h2 id="kpiNonCompliant">--</h2>
+          <span class="muted">Below 70%</span>
+        </div>
+        <div class="card kpi">
+          <p>Team Submission Rate</p>
+          <h2 id="kpiTeamRate">--</h2>
+          <span class="muted">Working days only</span>
+        </div>
+        <div class="card kpi">
+          <p>Longest Active Streak</p>
+          <h2 id="kpiStreak">--</h2>
+          <span class="muted" id="streakOwner">--</span>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3>Daily Submission Comparison</h3>
+            <span class="muted" id="dailyChartLabel">Latest working day</span>
+          </div>
+          <canvas id="dailyChart"></canvas>
+        </div>
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3>Submission Trend</h3>
+            <span class="muted" id="trendLabel">Daily view</span>
+          </div>
+          <canvas id="trendChart"></canvas>
+        </div>
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3>Submitted vs Missed</h3>
+            <span class="muted">Team-wide totals</span>
+          </div>
+          <canvas id="pieChart"></canvas>
+        </div>
+      </div>
+
+      <div class="leaderboard card">
+        <div class="card-header">
+          <div>
+            <h3>Leaderboard</h3>
+            <p class="muted">Ranked by overall performance score</p>
+          </div>
+          <div class="legend">
+            <span class="pill good">Excellent</span>
+            <span class="pill warn">Moderate</span>
+            <span class="pill bad">Poor</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Name</th>
+                <th>Weekly %</th>
+                <th>Monthly %</th>
+                <th>Consistency</th>
+                <th>Streak</th>
+                <th>Score</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboardBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="employee-view" class="view">
+      <div class="employee-header">
+        <div class="profile card">
+          <div class="avatar" id="employeeAvatar">AP</div>
+          <div>
+            <h3 id="employeeName">--</h3>
+            <p class="muted" id="employeeRole">--</p>
+            <p class="muted" id="employeeEmail">--</p>
+          </div>
+          <% if can_manage %>
+            <div class="profile-actions">
+              <button class="outline" id="sendSingleReminder">Send Reminder</button>
+            </div>
+          <% end %>
+          <div class="profile-score">
+            <span>Performance Score</span>
+            <strong id="employeeScore">--</strong>
+          </div>
+        </div>
+        <div class="employee-metrics">
+          <div class="card metric">
+            <p>Submission Rate</p>
+            <h3 id="employeeSubmissionRate">--</h3>
+          </div>
+          <div class="card metric">
+            <p>Missed Days</p>
+            <h3 id="employeeMissed">--</h3>
+          </div>
+          <div class="card metric">
+            <p>Avg Word Count</p>
+            <h3 id="employeeWordCount">--</h3>
+          </div>
+          <div class="card metric">
+            <p>Longest Streak</p>
+            <h3 id="employeeLongestStreak">--</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="employee-grid">
+        <div class="card heatmap-card">
+          <div class="card-header">
+            <h3>Submission Heatmap</h3>
+            <span class="muted">Last 8 weeks</span>
+          </div>
+          <div class="heatmap" id="heatmap"></div>
+          <div class="heatmap-legend">
+            <span>Low</span>
+            <div class="heat-steps">
+              <span class="heat level-0"></span>
+              <span class="heat level-1"></span>
+              <span class="heat level-2"></span>
+              <span class="heat level-3"></span>
+              <span class="heat level-4"></span>
+            </div>
+            <span>High</span>
+          </div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3>Daily Activity</h3>
+            <span class="muted">Submissions over time</span>
+          </div>
+          <canvas id="employeeDailyChart"></canvas>
+        </div>
+        <div class="card chart-card">
+          <div class="card-header">
+            <h3>Weekly / Monthly Output</h3>
+            <span class="muted">Aggregated frequency</span>
+          </div>
+          <canvas id="employeeBarChart"></canvas>
+        </div>
+        <div class="card timeline-card">
+          <div class="card-header">
+            <h3>Submission Timeline</h3>
+            <span class="muted">Most recent updates</span>
+          </div>
+          <div class="timeline" id="employeeTimeline"></div>
+        </div>
+      </div>
+    </section>
+
+    <% if can_manage %>
+      <section id="analytics-view" class="view">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Operations</p>
+            <h2>Admin Summary</h2>
+            <p class="subtitle">Compliance health, momentum, and coverage for leadership review.</p>
+          </div>
+          <div class="inline-badges">
+            <span class="status-pill good" id="summaryStatus">Stable</span>
+            <span class="status-pill" id="summaryCoverageBadge">Coverage --</span>
+          </div>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="label">Momentum</span>
+            <h3 id="summaryMomentum">--</h3>
+            <p class="muted">Team submission rate</p>
+          </div>
+          <div class="summary-card">
+            <span class="label">Risk Level</span>
+            <h3 id="summaryRisk">--</h3>
+            <p class="muted">Non-compliant members</p>
+          </div>
+          <div class="summary-card">
+            <span class="label">Daily Coverage</span>
+            <h3 id="summaryCoverage">--</h3>
+            <p class="muted">Latest working day</p>
+          </div>
+          <div class="summary-card">
+            <span class="label">Quality Trend</span>
+            <h3 id="summaryQuality">--</h3>
+            <p class="muted">Word count proxy</p>
+          </div>
+        </div>
+
+        <div class="analytics-panels">
+          <div class="card">
+            <div class="card-header">
+              <h3>Executive Insights</h3>
+              <span class="muted">Auto-generated</span>
+            </div>
+            <ul class="insights" id="adminInsights"></ul>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Compliance Watchlist</h3>
+              <span class="muted">Auto-flagged</span>
+            </div>
+            <div class="watchlist" id="adminWatchlist"></div>
+            <div class="pipeline">
+              <div>
+                <span class="muted">Data Source</span>
+                <strong>Google Sheets</strong>
+              </div>
+              <div>
+                <span class="muted">Sync Status</span>
+                <strong id="adminSyncStatus">--</strong>
+              </div>
+              <div>
+                <span class="muted">Reminder Cadence</span>
+                <strong id="adminNextReminder">Weekdays 11:00 AM</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    <% end %>
+
+    <section id="settings-view" class="view">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Configuration</p>
+          <h2>Settings & Integrations</h2>
+          <p class="subtitle">Manage data sync, reminders, and access controls.</p>
+        </div>
+        <div class="inline-badges">
+          <span class="status-pill good">Production Ready</span>
+          <span class="status-pill">Admin-only</span>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="card settings-card">
+          <div class="card-header">
+            <h3>Data Source</h3>
+            <span class="muted">Google Sheets</span>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Apps Script Endpoint</p>
+              <p class="muted">Configurable via <code>GOOGLE_SHEET_URL</code></p>
+            </div>
+            <button class="outline" data-toast="Sheet connection checked">Test Connection</button>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Last Sync</p>
+              <p class="muted" id="settingsLastSync">--</p>
+            </div>
+            <div>
+              <p class="label">Sync Schedule</p>
+              <p class="muted">Hourly via Sidekiq Cron</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="card-header">
+            <h3>Reminder Workflow</h3>
+            <span class="muted">Email nudges</span>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Enable Reminders</p>
+              <p class="muted">Weekdays only, excluding holidays</p>
+            </div>
+            <button class="toggle" data-toast="Reminder settings updated">On</button>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Reminder Source</p>
+              <p class="muted">Apps Script execution URL</p>
+            </div>
+            <button class="outline" data-toast="Reminder ping sent">Send Test</button>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="card-header">
+            <h3>Access & Security</h3>
+            <span class="muted">Role-based controls</span>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Authentication</p>
+              <p class="muted">Email/password + Google SSO</p>
+            </div>
+            <span class="status-pill good">Enabled</span>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Password Reset</p>
+              <p class="muted">SMTP required for production</p>
+            </div>
+            <span class="status-pill">Configured</span>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Role Guardrails</p>
+              <p class="muted">Admin creates users only</p>
+            </div>
+            <span class="status-pill good">Active</span>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="card-header">
+            <h3>Data Hygiene</h3>
+            <span class="muted">Working days</span>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Weekend Exclusion</p>
+              <p class="muted">Mon–Fri only</p>
+            </div>
+            <span class="status-pill good">On</span>
+          </div>
+          <div class="settings-row">
+            <div>
+              <p class="label">Holiday Sheet</p>
+              <p class="muted">Dates excluded automatically</p>
+            </div>
+            <span class="status-pill good">Connected</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>

@@ -1,0 +1,5 @@
+sync_submissions_job:
+  cron: "0 * * * *" # hourly
+  class: "SyncSubmissionsJob"
+  queue: sync
+  description: "Sync status submissions from Google Sheets"
